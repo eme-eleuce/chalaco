@@ -6,15 +6,17 @@ import Link from 'next/link';
 import { motion, AnimatePresence } from 'framer-motion';
 import { supabase, BUCKET_NAME, SUPABASE_URL } from '../../utils/supabase';
 import { getOptimizedImageUrl, generateSupabaseImageSrcSet } from '../../utils/imageUtils';
+import { formatCategories, hasCategory } from '../../utils/categories';
 import SmoothImage from '../SmoothImage';
 
 // Cache de URLs y blur data
 const urlCache = new Map();
 
-const getImageData = async (folder) => {
+const getImageData = async (folder, version = null) => {
+  const cacheKey = `${folder}:${version || ''}`;
   // Revisar si los datos están en caché
-  if (urlCache.has(folder)) {
-    return urlCache.get(folder);
+  if (urlCache.has(cacheKey)) {
+    return urlCache.get(cacheKey);
   }
 
   // Previews: prefer thumb, then full cover
@@ -29,12 +31,12 @@ const getImageData = async (folder) => {
     try {
       const response = await fetch(url, { method: 'HEAD' });
       if (response.ok) {
-        const imageUrl = getOptimizedImageUrl(url);
+        const imageUrl = getOptimizedImageUrl(url, undefined, version);
         const imageData = {
           imageUrl,
-          srcSet: generateSupabaseImageSrcSet(imageUrl)
+          srcSet: generateSupabaseImageSrcSet(url, version)
         };
-        urlCache.set(folder, imageData);
+        urlCache.set(cacheKey, imageData);
         return imageData;
       }
     } catch (error) {
@@ -43,12 +45,12 @@ const getImageData = async (folder) => {
   }
 
   const fallbackUrl = `${SUPABASE_URL}/storage/v1/object/public/${BUCKET_NAME}/${folder}/image1_thumb.jpg`;
-  const imageUrl = getOptimizedImageUrl(fallbackUrl);
+  const imageUrl = getOptimizedImageUrl(fallbackUrl, undefined, version);
   const imageData = {
     imageUrl,
-    srcSet: generateSupabaseImageSrcSet(imageUrl)
+    srcSet: generateSupabaseImageSrcSet(fallbackUrl, version)
   };
-  urlCache.set(folder, imageData);
+  urlCache.set(cacheKey, imageData);
   return imageData;
 };
 
@@ -94,21 +96,22 @@ const Showcase = () => {
           throw new Error('No se pudo establecer conexión con la base de datos');
         }
 
-        // Obtener todos los proyectos de la categoría seleccionada
-        let query = supabase
+        // Obtener todos los proyectos; filtrar por categoría (soporta "Comerciales,Fotos")
+        const { data: fetchedProjects, error: fetchError } = await supabase
           .from('page')
           .select('*')
           .order('created_at', { ascending: false });
 
-        if (selectedCategory !== 'Todos') {
-          query = query.eq('category', selectedCategory);
-        }
-
-        const { data: allProjects, error: fetchError } = await query;
-
         if (fetchError) {
           throw new Error(`Error al obtener proyectos: ${fetchError.message}`);
         }
+
+        const allProjects =
+          selectedCategory === 'Todos'
+            ? fetchedProjects || []
+            : (fetchedProjects || []).filter((p) =>
+                hasCategory(p.category, selectedCategory)
+              );
 
         // Calcular el total de páginas basado en todos los proyectos
         const totalProjects = allProjects.length;
@@ -126,7 +129,7 @@ const Showcase = () => {
 
         // Procesar los proyectos
         const projectsWithImages = await Promise.all(projectsData.map(async (project) => {
-          const imageData = await getImageData(project.storage_folder);
+          const imageData = await getImageData(project.storage_folder, project.created_at);
           return {
             ...project,
             ...imageData
@@ -346,7 +349,7 @@ const Showcase = () => {
                             <h3 className="text-2xl md:text-3xl font-black italic text-white tracking-wide leading-tight group-hover:text-green-500 transition-colors">{project.name}</h3>
                             <div className="w-12 h-1 bg-white my-3 group-hover:bg-green-500 transition-colors"></div>
                             <p className="text-lg md:text-xl lg:text-2xl text-white font-medium">
-                              {project.client} <span className="opacity-75 mx-3">|</span> <span className="text-green-500">{project.category}</span>
+                              {project.client} <span className="opacity-75 mx-3">|</span> <span className="text-green-500">{formatCategories(project.category)}</span>
                             </p>
                           </div>
                         </Link>

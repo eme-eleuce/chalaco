@@ -9,13 +9,21 @@ const IMAGE_SIZES = {
 // Cache para URLs de imágenes transformadas
 const urlCache = new Map();
 
-export function getOptimizedImageUrl(url, width = IMAGE_SIZES.medium) {
+/** Cache-bust cuando se reemplazan archivos con el mismo nombre en Storage */
+export function cacheVersion(value) {
+  if (!value) return '';
+  const t = new Date(value).getTime();
+  return Number.isFinite(t) ? String(t) : String(value);
+}
+
+export function getOptimizedImageUrl(url, width = IMAGE_SIZES.medium, version = null) {
   if (!url) return '';
   
   // Check if it's a Supabase URL
   if (url.includes('supabase.co')) {
+    const v = cacheVersion(version);
     // Crear una clave única para el cache
-    const cacheKey = `${url}-${width}`;
+    const cacheKey = `${url}-${width}-${v}`;
     
     // Verificar si ya existe en el cache
     if (urlCache.has(cacheKey)) {
@@ -25,9 +33,12 @@ export function getOptimizedImageUrl(url, width = IMAGE_SIZES.medium) {
     // Limitar el ancho máximo
     const limitedWidth = Math.min(width, IMAGE_SIZES.large);
     
-    // Add transform parameters to the URL
+    // Add transform parameters to the URL (+ v para invalidar CDN/browser/Next)
     const baseUrl = url.split('?')[0];
-    const optimizedUrl = `${baseUrl}?width=${limitedWidth}&quality=75&format=webp`;
+    let optimizedUrl = `${baseUrl}?width=${limitedWidth}&quality=75&format=webp`;
+    if (v) {
+      optimizedUrl += `&v=${encodeURIComponent(v)}`;
+    }
     
     // Guardar en cache
     urlCache.set(cacheKey, optimizedUrl);
@@ -55,7 +66,7 @@ export function getBlurDataUrl(width = 10, height = 10) {
 }
 
 // Helper to generate srcSet for responsive images
-export function generateSupabaseImageSrcSet(url) {
+export function generateSupabaseImageSrcSet(url, version = null) {
   if (!url || !url.includes('supabase.co')) return '';
   
   const baseUrl = url.split('?')[0];
@@ -68,7 +79,7 @@ export function generateSupabaseImageSrcSet(url) {
   
   return sizes
     .map(size => {
-      const optimizedUrl = getOptimizedImageUrl(baseUrl, size);
+      const optimizedUrl = getOptimizedImageUrl(baseUrl, size, version);
       return `${optimizedUrl} ${size}w`;
     })
     .join(', ');

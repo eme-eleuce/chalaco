@@ -10,6 +10,7 @@ import { IoMdArrowRoundBack, IoMdClose } from 'react-icons/io';
 import { IoChevronBackOutline, IoChevronForwardOutline } from 'react-icons/io5';
 import { supabase, BUCKET_NAME, SUPABASE_URL } from '../../utils/supabase';
 import { getOptimizedImageUrl, generateSupabaseImageSrcSet } from '../../utils/imageUtils';
+import { formatCategories, hasVideoCategory } from '../../utils/categories';
 import SmoothImage from '../SmoothImage';
 
 // Cache de URLs y blur data
@@ -18,14 +19,14 @@ const urlCache = new Map();
 const publicImageUrl = (folder, fileName) =>
   `${SUPABASE_URL}/storage/v1/object/public/${BUCKET_NAME}/${folder}/${fileName}`;
 
-const getCoverUrls = (folder) => ({
-  imageUrl: getOptimizedImageUrl(publicImageUrl(folder, 'image1.jpg')),
-  thumbUrl: getOptimizedImageUrl(publicImageUrl(folder, 'image1_thumb.jpg')),
-  srcSet: generateSupabaseImageSrcSet(publicImageUrl(folder, 'image1.jpg')),
+const getCoverUrls = (folder, version = null) => ({
+  imageUrl: getOptimizedImageUrl(publicImageUrl(folder, 'image1.jpg'), undefined, version),
+  thumbUrl: getOptimizedImageUrl(publicImageUrl(folder, 'image1_thumb.jpg'), undefined, version),
+  srcSet: generateSupabaseImageSrcSet(publicImageUrl(folder, 'image1.jpg'), version),
 });
 
-const getImageData = async (folder, imageName = 'image1') => {
-  const cacheKey = `${folder}/${imageName}`;
+const getImageData = async (folder, imageName = 'image1', version = null) => {
+  const cacheKey = `${folder}/${imageName}:${version || ''}`;
   if (urlCache.has(cacheKey)) {
     return urlCache.get(cacheKey);
   }
@@ -36,10 +37,10 @@ const getImageData = async (folder, imageName = 'image1') => {
     try {
       const response = await fetch(url, { method: 'HEAD' });
       if (response.ok) {
-        const imageUrl = getOptimizedImageUrl(url);
+        const imageUrl = getOptimizedImageUrl(url, undefined, version);
         const imageData = {
           imageUrl,
-          srcSet: generateSupabaseImageSrcSet(imageUrl)
+          srcSet: generateSupabaseImageSrcSet(url, version)
         };
         urlCache.set(cacheKey, imageData);
         return imageData;
@@ -50,10 +51,10 @@ const getImageData = async (folder, imageName = 'image1') => {
   }
 
   const fallbackUrl = publicImageUrl(folder, `${imageName}.jpg`);
-  const imageUrl = getOptimizedImageUrl(fallbackUrl);
+  const imageUrl = getOptimizedImageUrl(fallbackUrl, undefined, version);
   const imageData = {
     imageUrl,
-    srcSet: generateSupabaseImageSrcSet(imageUrl)
+    srcSet: generateSupabaseImageSrcSet(fallbackUrl, version)
   };
   urlCache.set(cacheKey, imageData);
   return imageData;
@@ -119,7 +120,7 @@ const WorkDetails = ({ projectId }) => {
         }
 
         const projectObj = Array.isArray(projectData) ? projectData[0] : projectData;
-        const cover = getCoverUrls(projectObj.storage_folder);
+        const cover = getCoverUrls(projectObj.storage_folder, projectObj.created_at);
 
         // Mostrar hero + datos de inmediato (sin HEAD ni esperar galería)
         setProject(projectObj);
@@ -131,7 +132,7 @@ const WorkDetails = ({ projectId }) => {
         const imagesList = await getAllImagesInFolder(projectObj.storage_folder);
         const galleryImagesData = await Promise.all(
           imagesList.map(async (imageFile) => {
-            const imageData = await getImageData(projectObj.storage_folder, imageFile.name);
+            const imageData = await getImageData(projectObj.storage_folder, imageFile.name, projectObj.created_at);
             return {
               name: imageFile.name,
               ...imageData
@@ -239,7 +240,7 @@ const WorkDetails = ({ projectId }) => {
       <ProjectDetailsSection project={project} />
 
       <div className="relative z-10 bg-[#0a0a0a] w-full px-6 sm:px-8 md:px-12 lg:px-16 pb-4">
-        {(project?.category === 'Comerciales' || project?.category === 'Videoclips' || project?.category === 'Institucional') && (
+        {hasVideoCategory(project?.category) && (
           <VideoSection project={project} />
         )}
 
@@ -416,7 +417,7 @@ const ProjectDetailsSection = ({ project }) => {
                     <span className="opacity-50 mx-3">—</span>
                   </>
                 ) : null}
-                <span className="text-green-500">{project?.category}</span>
+                <span className="text-green-500">{formatCategories(project?.category)}</span>
               </motion.p>
             </div>
           </div>
@@ -489,7 +490,7 @@ const ProjectDetailsSection = ({ project }) => {
                   <span className="opacity-50 mx-3">—</span>
                 </>
               ) : null}
-              <span className="text-green-500">{project?.category}</span>
+              <span className="text-green-500">{formatCategories(project?.category)}</span>
             </motion.p>
           </div>
         </>

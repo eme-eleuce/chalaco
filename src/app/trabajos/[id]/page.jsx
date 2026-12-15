@@ -8,10 +8,13 @@ function truncate(text, max = 160) {
   return `${clean.slice(0, max - 1).trim()}…`;
 }
 
-function projectImageUrl(storageFolder) {
+function projectImageUrl(storageFolder, version = null) {
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
   if (!supabaseUrl || !storageFolder) return '/photos/tem.png';
-  return `${supabaseUrl}/storage/v1/object/public/chalaco/${storageFolder}/image1_thumb.jpg`;
+  const base = `${supabaseUrl}/storage/v1/object/public/chalaco/${storageFolder}/image1_thumb.jpg`;
+  if (!version) return base;
+  const t = new Date(version).getTime();
+  return Number.isFinite(t) ? `${base}?v=${t}` : base;
 }
 
 export async function generateMetadata({ params }) {
@@ -49,7 +52,7 @@ export async function generateMetadata({ params }) {
         projectData.description ||
           `Proyecto audiovisual de Chalaco Films${projectData.client ? ` para ${projectData.client}` : ''}.`
       );
-      const image = projectImageUrl(projectData.storage_folder);
+      const image = projectImageUrl(projectData.storage_folder, projectData.created_at);
       const path = `/trabajos/${projectData.id}`;
 
       return {

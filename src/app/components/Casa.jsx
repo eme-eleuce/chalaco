@@ -9,6 +9,7 @@ import RotatingText from './RotatingText';
 import './RotatingText.css';
 import { supabase, BUCKET_NAME, SUPABASE_URL } from '../utils/supabase';
 import { getOptimizedImageUrl, generateSupabaseImageSrcSet, getBlurDataUrl } from '../utils/imageUtils';
+import { formatCategories } from '../utils/categories';
 import SmoothImage from './SmoothImage';
 
 const shuffleArray = (array) => {
@@ -25,10 +26,11 @@ const imageUrlCache = new Map();
 // Cache de URLs y blur data
 const urlCache = new Map();
 
-const getImageData = async (folder) => {
+const getImageData = async (folder, version = null) => {
+  const cacheKey = `${folder}:${version || ''}`;
   // Revisar si los datos están en caché
-  if (urlCache.has(folder)) {
-    return urlCache.get(folder);
+  if (urlCache.has(cacheKey)) {
+    return urlCache.get(cacheKey);
   }
 
   // Previews: prefer thumb, then full cover
@@ -43,11 +45,11 @@ const getImageData = async (folder) => {
     try {
       const response = await fetch(url, { method: 'HEAD' });
       if (response.ok) {
-        const imageUrl = getOptimizedImageUrl(url);
-        const tinyImageUrl = `${url}?width=20&quality=20&format=webp`;
+        const imageUrl = getOptimizedImageUrl(url, undefined, version);
+        const tinyImageUrl = getOptimizedImageUrl(url, 20, version).replace('quality=75', 'quality=20');
         const imageData = {
           imageUrl,
-          srcSet: generateSupabaseImageSrcSet(imageUrl),
+          srcSet: generateSupabaseImageSrcSet(url, version),
           blurDataUrl: `data:image/svg+xml;charset=utf-8,${encodeURIComponent(
             `<svg width='100%' height='100%' xmlns='http://www.w3.org/2000/svg'>
               <rect width='100%' height='100%' fill='rgb(31, 41, 55)'/>
@@ -66,7 +68,7 @@ const getImageData = async (folder) => {
             </svg>`
           )}`
         };
-        urlCache.set(folder, imageData);
+        urlCache.set(cacheKey, imageData);
         return imageData;
       }
     } catch (error) {
@@ -75,13 +77,13 @@ const getImageData = async (folder) => {
   }
 
   const fallbackUrl = `${SUPABASE_URL}/storage/v1/object/public/${BUCKET_NAME}/${folder}/image1_thumb.jpg`;
-  const imageUrl = getOptimizedImageUrl(fallbackUrl);
+  const imageUrl = getOptimizedImageUrl(fallbackUrl, undefined, version);
   const imageData = {
     imageUrl,
-    srcSet: generateSupabaseImageSrcSet(imageUrl),
+    srcSet: generateSupabaseImageSrcSet(fallbackUrl, version),
     blurDataUrl: getBlurDataUrl()
   };
-  urlCache.set(folder, imageData);
+  urlCache.set(cacheKey, imageData);
   return imageData;
 };
 
@@ -135,7 +137,7 @@ const Banner = () => {
 
         // Procesar primero los 2 proyectos principales
         const mainProjects = await Promise.all(projectsData.slice(0, 2).map(async (project) => {
-          const imageData = await getImageData(project.storage_folder);
+          const imageData = await getImageData(project.storage_folder, project.created_at);
           return {
             ...project,
             ...imageData
@@ -147,7 +149,7 @@ const Banner = () => {
 
         // Procesar el resto de proyectos
         const remainingProjects = await Promise.all(projectsData.slice(2).map(async (project) => {
-          const imageData = await getImageData(project.storage_folder);
+          const imageData = await getImageData(project.storage_folder, project.created_at);
           return {
             ...project,
             ...imageData
@@ -232,7 +234,7 @@ const Banner = () => {
                       <h3 className="text-4xl sm:text-5xl md:text-5xl xl:text-6xl font-black italic text-white tracking-wide leading-tight group-hover:text-green-500 transition-colors duration-300">{project.name}</h3>
                       <div className="w-16 sm:w-24 md:w-16 h-1 bg-white my-4 md:my-3 group-hover:bg-green-500 transition-colors duration-300"></div>
                       <p className="text-xl sm:text-2xl md:text-2xl lg:text-3xl text-white">
-                        {project.client} <span className="opacity-75">|</span> <span className="text-green-500">{project.category}</span>
+                        {project.client} <span className="opacity-75">|</span> <span className="text-green-500">{formatCategories(project.category)}</span>
                       </p>
                     </div>
                   </Link>
@@ -270,7 +272,7 @@ const Banner = () => {
                       <h3 className="text-4xl sm:text-4xl md:text-3xl lg:text-4xl font-black italic text-white tracking-wide leading-tight group-hover:text-green-500 transition-colors duration-300">{project.name}</h3>
                       <div className="w-16 sm:w-20 md:w-12 h-1 bg-white my-4 md:my-3 group-hover:bg-green-500 transition-colors duration-300"></div>
                       <p className="text-xl sm:text-xl md:text-xl lg:text-2xl text-white">
-                        {project.client} <span className="opacity-75">|</span> <span className="text-green-500">{project.category}</span>
+                        {project.client} <span className="opacity-75">|</span> <span className="text-green-500">{formatCategories(project.category)}</span>
                       </p>
                     </div>
                   </Link>
