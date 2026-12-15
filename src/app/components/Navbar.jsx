@@ -81,11 +81,15 @@ export default function Navbar() {
 
   return (
     <>
-      <nav className="fixed top-0 left-0 right-0 z-50">
+      <nav className="fixed top-0 left-0 right-0 z-50 pointer-events-none">
         <div className="flex justify-between items-center px-8 pt-0 md:px-12 md:pt-2">
           {/* Logo con animación de entrada */}
           <motion.div 
-            className="flex-shrink-0 w-fit h-fit"
+            className={`flex-shrink-0 w-fit h-fit ${
+              navbarVisible && showLogo && !isMenuOpen
+                ? 'pointer-events-auto'
+                : 'pointer-events-none'
+            }`}
             initial={{ opacity: 0, y: -20 }}
             animate={{ 
               opacity: navbarVisible ? (isMenuOpen || !showLogo ? 0 : 1) : 0, 
@@ -108,7 +112,7 @@ export default function Navbar() {
 
           {/* Botón hamburguesa con animación de entrada */}
           <motion.button 
-            className="text-white p-2 rounded-lg transition-all duration-300 mix-blend-difference z-50"
+            className="text-white p-2 rounded-lg transition-all duration-300 mix-blend-difference z-50 pointer-events-auto"
             onClick={toggleMenu}
             initial={{ opacity: 0, y: -20 }}
             animate={{ opacity: navbarVisible ? 1 : 0, y: navbarVisible ? 0 : -20 }}
@@ -142,7 +146,7 @@ export default function Navbar() {
       </nav>
 
       {/* Menú de navegación */}
-      <div className={`fixed inset-0 z-40 transition-opacity duration-300 backdrop-blur-md ${isMenuOpen ? 'opacity-100 visible' : 'opacity-0 invisible'}`}>
+      <div className={`fixed inset-0 z-40 transition-opacity duration-300 backdrop-blur-md ${isMenuOpen ? 'opacity-100 visible pointer-events-auto' : 'opacity-0 invisible pointer-events-none'}`}>
         {/* Fondo desenfocado */}
         <div className="absolute inset-0 bg-black/70" onClick={closeMenu} />
         

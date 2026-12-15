@@ -503,8 +503,9 @@ const ProjectDetailsSection = ({ project }) => {
 const getYoutubeVideoId = (url) => {
   if (!url) return null;
   
-  // Patrones comunes de URLs de YouTube
+  // Patrones comunes de URLs de YouTube (incluye Shorts verticales)
   const patterns = [
+    /(?:https?:\/\/)?(?:www\.)?youtube\.com\/shorts\/([^?&/]+)/i, // youtube.com/shorts/XXXX
     /(?:https?:\/\/)?(?:www\.)?youtube\.com\/watch\?v=([^&]+)/i,  // youtube.com/watch?v=XXXX
     /(?:https?:\/\/)?(?:www\.)?youtu\.be\/([^?]+)/i,               // youtu.be/XXXX
     /(?:https?:\/\/)?(?:www\.)?youtube\.com\/embed\/([^?]+)/i      // youtube.com/embed/XXXX
@@ -520,6 +521,9 @@ const getYoutubeVideoId = (url) => {
   return null;
 };
 
+const isYoutubeShort = (url) =>
+  typeof url === 'string' && /youtube\.com\/shorts\//i.test(url);
+
 // Componente para la sección de video con animación basada en scroll
 const VideoSection = ({ project }) => {
   const ref = useRef(null);
@@ -528,6 +532,7 @@ const VideoSection = ({ project }) => {
   
   // Extraer el ID del video de YouTube del enlace del proyecto
   const videoId = project?.link ? getYoutubeVideoId(project.link) : null;
+  const isShort = isYoutubeShort(project?.link);
   
   // Efecto para simular carga del iframe
   useEffect(() => {
@@ -549,7 +554,13 @@ const VideoSection = ({ project }) => {
       transition={{ duration: 0.7, ease: "easeOut" }}
     >
       <h2 className="text-3xl md:text-5xl font-black italic text-white tracking-wide mb-6">Video</h2>
-      <div className="mx-auto aspect-video w-full md:w-4/5 lg:w-3/4 xl:w-2/3 bg-gray-800/50 rounded-xl overflow-hidden">
+      <div
+        className={`relative mx-auto bg-gray-800/50 rounded-xl overflow-hidden ${
+          isShort
+            ? 'aspect-[9/16] w-full max-w-[320px] sm:max-w-[360px] md:max-w-[400px]'
+            : 'aspect-video w-full md:w-4/5 lg:w-3/4 xl:w-2/3'
+        }`}
+      >
         {videoId ? (
           <>
             {isLoading && (
